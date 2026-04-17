@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Network Tasks Automator</title>
+    <link rel="stylesheet" href="/static/style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+
+    <aside id="sidebar">
+        <div class="brand">
+            <div style="display: flex; align-items: center; gap: 12px;">
+                <div class="icon"><i class="fa-solid fa-network-wired"></i></div>
+                <span data-i18n="app_title">NetAutomator</span>
+            </div>
+        </div>
+        <ul class="nav-links">
+            <li class="nav-item active" data-target="dashboard"><i class="fa-solid fa-chart-pie"></i> <span data-i18n="nav_dashboard">Dashboard</span></li>
+            <li class="nav-item" data-target="inventory"><i class="fa-solid fa-server"></i> <span data-i18n="nav_inventory">Inventory</span></li>
+            <li class="nav-item" data-target="execution"><i class="fa-solid fa-terminal"></i> <span data-i18n="nav_batch">Batch Execution</span></li>
+            <li class="nav-item" data-target="backups"><i class="fa-solid fa-clock-rotate-left"></i> <span data-i18n="nav_backups">Backups & Diff</span></li>
+            <li class="nav-item" data-target="logs"><i class="fa-solid fa-clipboard-list"></i> <span data-i18n="nav_logs">Logs</span></li>
+        </ul>
+        
+        <div style="margin-top: auto; padding-top: 20px; border-top: 1px solid var(--border-color); display: flex; align-items: center; justify-content: space-between;">
+            <span style="color: var(--text-muted); font-size: 0.875rem;"><i class="fa-solid fa-globe"></i> <span data-i18n="lbl_language" style="margin-left: 4px;">Language</span></span>
+            <select id="lang-switch" onchange="changeLanguage(this.value)" style="width: auto; padding: 4px 8px; margin: 0; font-size: 0.85rem; background: rgba(0,0,0,0.3); border: 1px solid var(--border-color); border-radius: 4px; color: white;">
+                <option value="en">EN</option>
+                <option value="bg">BG</option>
+            </select>
+        </div>
+    </aside>
+
+    <main id="main-content">
+        
+        <!-- DASHBOARD VIEW -->
+        <section id="dashboard" class="view active">
+            <h1 data-i18n="title_overview">Overview</h1>
+            <div class="grid-2">
+                <div class="card">
+                    <h3 data-i18n="quick_stats">Quick Stats</h3>
+                    <p style="margin-top:12px; color:var(--text-muted)"><span data-i18n="stat_managed">Managed Devices:</span> <strong id="stat-devices" style="color:white">0</strong></p>
+                    <p style="margin-top:8px; color:var(--text-muted)"><span data-i18n="stat_backups">Recent Backups:</span> <strong id="stat-backups" style="color:white">0</strong></p>
+                </div>
+            </div>
+            <div class="card">
+                <h3 data-i18n="recent_exec">Recent Executions</h3>
+                <table>
+                    <thead>
+                        <tr><th data-i18n="th_time">Time</th><th data-i18n="th_device_id">Device ID</th><th data-i18n="th_task">Task</th><th data-i18n="th_status">Status</th></tr>
+                    </thead>
+                    <tbody id="dash-logs-body">
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- INVENTORY VIEW -->
+        <section id="inventory" class="view">
+            <div class="header-actions">
+                <h1 data-i18n="nav_inventory">Device Inventory</h1>
+                <button onclick="openModal('add-device-modal')"><i class="fa-solid fa-plus"></i> <span data-i18n="btn_add_device">Add Device</span></button>
+            </div>
+            <div class="card">
+                <table>
+                    <thead>
+                        <tr><th data-i18n="th_name">Name</th><th data-i18n="th_ip">IP Address</th><th data-i18n="th_type">Type</th><th data-i18n="th_proto">Protocol</th><th data-i18n="th_actions">Actions</th></tr>
+                    </thead>
+                    <tbody id="inventory-body">
+                        <!-- Dynamic content -->
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- BATCH EXECUTION VIEW -->
+        <section id="execution" class="view">
+            <h1 data-i18n="title_batch_exec">Batch Execution & Scheduling</h1>
+            <div class="grid-2">
+            <div class="card">
+                <div class="form-group">
+                    <label data-i18n="lbl_select_devices">Select Devices</label>
+                    <select id="exec-devices" multiple size="4" style="height: auto;">
+                        <!-- Options generated dynamically -->
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label data-i18n="lbl_command">Command (CLI)</label>
+                    <textarea id="exec-command" rows="4" placeholder="e.g. show ip interface brief"></textarea>
+                </div>
+                <div class="flex-row" style="margin-top: 16px;">
+                    <button onclick="executeCommand()"><i class="fa-solid fa-play"></i> <span data-i18n="btn_run">Run Now</span></button>
+                    <button class="btn-secondary" onclick="triggerBackup()"><i class="fa-solid fa-download"></i> <span data-i18n="btn_trigger_backup">Trigger Backup</span></button>
+                    <button class="btn-secondary" onclick="openModal('schedule-modal')"><i class="fa-solid fa-calendar"></i> <span data-i18n="btn_schedule">Schedule</span></button>
+                </div>
+                <p id="exec-status" style="margin-top:12px; color:var(--success); display:none;" data-i18n="msg_dispatched">Task dispatched successfully.</p>
+            </div>
+            <div class="card">
+               <h3 data-i18n="title_scheduled">Scheduled Jobs</h3>
+               <table style="margin-top: 12px;">
+                 <thead><tr><th data-i18n="th_name">Name</th><th data-i18n="th_schedule">Schedule</th><th data-i18n="th_type">Type</th><th data-i18n="th_status">Status</th></tr></thead>
+                 <tbody id="jobs-body"><tr><td colspan="4" style="text-align:center;color:gray;" data-i18n="msg_no_jobs">No active jobs</td></tr></tbody>
+               </table>
+            </div>
+            </div>
+        </section>
+
+        <!-- BACKUPS VIEW -->
+        <section id="backups" class="view">
+            <div class="header-actions">
+                <h1 data-i18n="title_backups">Configuration Backups</h1>
+                <div class="flex-row">
+                    <input type="number" id="diff-v1" placeholder="V1" style="width:70px; margin:0;" min="1">
+                    <input type="number" id="diff-v2" placeholder="V2" style="width:70px; margin:0;" min="1">
+                    <button class="btn-secondary" onclick="compareVersions()"><i class="fa-solid fa-code-compare"></i> <span data-i18n="btn_compare">Compare</span></button>
+                </div>
+            </div>
+            <div class="card">
+                <table>
+                    <thead>
+                        <tr><th data-i18n="th_time">Time</th><th data-i18n="th_device_id">Device ID</th><th data-i18n="th_version">Version</th><th data-i18n="th_actions">Actions</th></tr>
+                    </thead>
+                    <tbody id="backups-body">
+                    </tbody>
+                </table>
+            </div>
+            <div id="diff-panel" class="card" style="display:none;">
+                <div class="header-actions">
+                    <h3 data-i18n="title_config_view">Configuration View</h3>
+                    <button class="btn-secondary" onclick="closeDiff()"><i class="fa-solid fa-xmark"></i> <span data-i18n="btn_close">Close</span></button>
+                </div>
+                <div id="diff-container"></div>
+            </div>
+        </section>
+
+        <!-- LOGS VIEW -->
+        <section id="logs" class="view">
+            <div class="header-actions">
+                <h1 data-i18n="nav_logs">System Logs</h1>
+                <button class="btn-secondary" onclick="exportLogsCSV()"><i class="fa-solid fa-file-export"></i> <span data-i18n="btn_export_csv">Export CSV</span></button>
+            </div>
+            <div class="card">
+                <table>
+                    <thead>
+                        <tr><th data-i18n="th_time">Time</th><th data-i18n="th_device_id">Device ID</th><th data-i18n="th_task">Task</th><th data-i18n="th_status">Status</th><th data-i18n="th_output">Output</th></tr>
+                    </thead>
+                    <tbody id="logs-body">
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Modal for Adding Content -->
+    <div class="modal-overlay" id="add-device-modal">
+        <div class="modal">
+            <h2 style="margin-bottom: 20px;">Add New Device</h2>
+            <form id="add-device-form" onsubmit="addDevice(event)">
+                <div class="form-group">
+                    <label>Hostname / Name</label>
+                    <input type="text" id="dev-name" required>
+                </div>
+                <div class="form-group">
+                    <label>IP Address</label>
+                    <input type="text" id="dev-ip" required>
+                </div>
+                <div class="grid-2">
+                    <div class="form-group">
+                        <label>Device Type</label>
+                        <select id="dev-type">
+                            <option value="cisco_ios">Cisco IOS</option>
+                            <option value="mikrotik_routeros">Mikrotik</option>
+                            <option value="juniper_junos">Juniper</option>
+                            <option value="linux">Linux SSH</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Protocol</label>
+                        <select id="dev-proto">
+                            <option value="ssh">SSH</option>
+                            <option value="telnet">Telnet</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="grid-2">
+                    <div class="form-group">
+                        <label>Username</label>
+                        <input type="text" id="dev-user" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Password</label>
+                        <input type="password" id="dev-pass" required>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>Enable Secret (Optional)</label>
+                    <input type="password" id="dev-secret">
+                </div>
+                <div class="flex-row" style="margin-top: 24px; justify-content: flex-end;">
+                    <button type="button" class="btn-secondary" onclick="closeModal('add-device-modal')">Cancel</button>
+                    <button type="submit">Save Device</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal for Scheduling -->
+    <div class="modal-overlay" id="schedule-modal">
+        <div class="modal">
+            <h2 style="margin-bottom: 20px;">Schedule Task</h2>
+            <form onsubmit="scheduleTask(event)">
+                <div class="form-group">
+                    <label>Job Name</label>
+                    <input type="text" id="sched-name" required placeholder="Daily Backup">
+                </div>
+                <div class="grid-2">
+                   <div class="form-group">
+                       <label>Job Type</label>
+                       <select id="sched-type">
+                           <option value="backup">Backup Config</option>
+                           <option value="command">Run CLI Command</option>
+                       </select>
+                   </div>
+                   <div class="form-group">
+                       <label>Cron Expression</label>
+                       <input type="text" id="sched-cron" required placeholder="0 2 * * * (At 02:00)">
+                   </div>
+                </div>
+                <div class="flex-row" style="margin-top: 24px; justify-content: flex-end;">
+                    <button type="button" class="btn-secondary" onclick="closeModal('schedule-modal')">Cancel</button>
+                    <button type="submit">Create Job</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script src="/static/app.js"></script>
+</body>
+</html>
